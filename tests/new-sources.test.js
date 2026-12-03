@@ -78,6 +78,39 @@ test('MangaKakalot: preserves decimal chapter IDs and reads only numbered MangaG
     assert.equal(pages[0].headers.Referer, 'https://www.mangagoku.com/')
 })
 
+test('WEBTOON: routes CANVAS search results to the CANVAS API and follows episode cursors', async () => {
+    const entry = number => ({
+        episodeNo: number,
+        episodeTitle: `Episode ${number}`,
+        viewerLink: `/en/canvas/example/episode-${number}/viewer?title_no=95&episode_no=${number}&readingLanguageCode=en`,
+    })
+    const { provider, calls } = load('webtoon', [
+        { body: `<a class="link _card_item" data-title-no="95" data-webtoon-type="CHALLENGE">
+            <img src="https://cdn.example.com/cover.png"><strong class="title">A &amp; B</strong></a>` },
+        { body: { success: true, result: { episodeList: [entry(1)], nextCursor: 1 } } },
+        { body: { success: true, result: { episodeList: [entry(2)], nextCursor: 0 } } },
+    ])
+    const [manga] = await provider.search({ query: 'A & B' })
+    assert.equal(manga.title, 'A & B')
+    const chapters = await provider.findChapters(manga.id)
+    assert.equal(JSON.stringify(chapters.map(({ chapter }) => chapter)), '["1","2"]')
+    assert.match(calls[2].url, /\/api\/v1\/canvas\/95\/episodes\?.*&cursor=1$/)
+})
+
+test('Flame Comics: keeps chapter zero and orders reader images by their published indices', async () => {
+    const page = pageProps => `<script id="__NEXT_DATA__">${JSON.stringify({ props: { pageProps } })}</script>`
+    const { provider } = load('flamecomics', [
+        { body: page({ chapters: [{ series_id: 2, chapter: '0.00', title: 'Prologue', token: 'abc' }] }) },
+        { body: page({ chapter: { series_id: 2, token: 'abc', unix_timestamp: 100,
+            images: { '10': { name: 'last.webp' }, '02': { name: 'first image.webp' } } } }) },
+    ])
+    const [chapter] = await provider.findChapters('2')
+    assert.equal(chapter.chapter, '0')
+    const pages = await provider.findChapterPages(chapter.id)
+    assert.equal(pages[0].url, 'https://cdn.flamecomics.xyz/uploads/images/series/2/abc/first%20image.webp?100')
+    assert.equal(pages[1].index, 1)
+})
+
 test('MangaKatana: parses result cards, entities and lazy covers without duplicates', async () => {
     const { provider, calls } = load('mangakatana', [{ body:
         card('alpha.1', 'A &amp; B &#x1F600;', '//cdn.example.com/alpha.jpg') +
