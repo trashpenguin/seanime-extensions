@@ -46,6 +46,38 @@ const card = (id, title, image) => `<div data-id='1' class='item'>
     <div class='text'><h3 class='title'><a target='_blank' href='/manga/${id}'>${title}</a><span> - 2 chapters</span></h3></div>
 </div>`
 
+test('MangaBat: follows English chapter batches and returns the complete list in reading order', async () => {
+    const row = (number, title) => `<li data-number="${number}">
+        <a class="chapter-name" href="/read/example/en/chapter-${number}">${title}</a></li>`
+    const { provider, calls } = load('mangabat', [
+        { body: `<ul class="chapter-list-item" data-code="EN" data-offset="1" data-total="2"
+            data-has-more="true" data-trailing-volume="Volume 1">${row(2, 'Chapter 2')}</ul>` },
+        { body: `<span class="chapter-batch-meta" data-next-offset="2" data-total="2"
+            data-has-more="false"></span>${row(1, 'Chapter 1: A &amp; B')}` },
+    ])
+    const chapters = await provider.findChapters('example')
+    assert.equal(JSON.stringify(chapters.map(({ chapter, index }) => [chapter, index])), '[["1",0],["2",1]]')
+    assert.equal(chapters[0].title, 'Chapter 1: A & B')
+    assert.equal(calls[1].url, 'https://mangabats.co/manga/example/chapters?lang=EN&offset=1&previous_volume=Volume%201')
+})
+
+test('MangaKakalot: preserves decimal chapter IDs and reads only numbered MangaGoku images', async () => {
+    const { provider } = load('mangakakalot', [
+        { body: { success: true, data: { chapters: [
+            { chapter_slug: 'chapter-2-5', chapter_num: 2.5, chapter_name: 'Chapter 2.5' },
+        ] } } },
+        { body: `<img src="https://cdn.example.com/ad.webp" alt="Ad">
+            <img src="https://cdn.example.com/2.webp" alt="Example Chapter 2.5 page 2 - MangaGoku">
+            <img src="https://cdn.example.com/1.webp" alt="Example Chapter 2.5 page 1 - MangaGoku">` },
+    ])
+    const [chapter] = await provider.findChapters('example')
+    assert.equal(chapter.chapter, '2.5')
+    assert.equal(chapter.id, '/manga/example/chapter-2-5')
+    const pages = await provider.findChapterPages(chapter.id)
+    assert.equal(JSON.stringify(pages.map(({ url }) => url)), '["https://cdn.example.com/1.webp","https://cdn.example.com/2.webp"]')
+    assert.equal(pages[0].headers.Referer, 'https://www.mangagoku.com/')
+})
+
 test('MangaKatana: parses result cards, entities and lazy covers without duplicates', async () => {
     const { provider, calls } = load('mangakatana', [{ body:
         card('alpha.1', 'A &amp; B &#x1F600;', '//cdn.example.com/alpha.jpg') +

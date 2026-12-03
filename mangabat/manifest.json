@@ -1,0 +1,13 @@
+{
+  "id": "mangabat",
+  "name": "MangaBat",
+  "description": "English manga search, chapters and reader pages from MangaBat.",
+  "version": "1.0.0",
+  "author": "trashpenguin",
+  "type": "manga-provider",
+  "language": "javascript",
+  "lang": "en",
+  "icon": "https://mangabats.co/sites/mangabat/logo.webp",
+  "manifestURI": "https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/mangabat/manifest.json",
+  "payloadURI": "https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/mangabat/provider.js"
+}

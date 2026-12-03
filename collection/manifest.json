@@ -1,8 +1,8 @@
 {
   "id": "collection",
   "name": "Manga Collection",
-  "description": "One extension with MangaDex, WeebCentral, MangaPill, MangaKatana and Atsumaru. Choose a source from labelled search results.",
-  "version": "1.1.0",
+  "description": "One extension with seven manga sources, including MangaBat and MangaKakalot. Choose a source from labelled search results.",
+  "version": "1.2.0",
   "author": "trashpenguin",
   "type": "manga-provider",
   "language": "javascript",
