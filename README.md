@@ -1,7 +1,8 @@
 # Seanime Manga Extensions
 
 One installable manga collection for [Seanime](https://seanime.rahim.app/) — a self-hosted anime and manga manager.
-It bundles MangaDex, WeebCentral, MangaPill, MangaKatana and Atsumaru.
+It bundles MangaDex, WeebCentral, MangaPill, MangaKatana, Atsumaru, MangaBat,
+MangaKakalot, WEBTOON and Flame Comics.
 The individual source extensions are also available.
 
 > Extensions are JavaScript plugins that let Seanime fetch manga chapters and pages from external sources.
@@ -19,6 +20,10 @@ The individual source extensions are also available.
 | MangaPill   | mangapill.com   | Scraper      | 4.0.0   | ✅ Working |
 | MangaKatana | mangakatana.com | Scraper      | 1.0.0   | Live smoke check passed; verify in Seanime |
 | Atsumaru    | atsu.moe        | Site JSON API | 1.0.0  | Live smoke check passed; verify in Seanime |
+| MangaBat    | mangabats.co    | Scraper      | 1.0.0   | Live smoke check passed; verify in Seanime |
+| MangaKakalot | mangagoku.com  | HTML and site JSON | 1.0.0 | Live smoke check passed; verify in Seanime |
+| WEBTOON     | webtoons.com    | HTML and site JSON | 1.0.0 | Live smoke check passed; verify in Seanime |
+| Flame Comics | flamecomics.xyz | Site page data | 1.0.0 | Live smoke check passed; verify in Seanime |
 
 ### Provider Details
 
@@ -47,17 +52,28 @@ URLs from the site's reader data without executing its scripts.
 for search, chapter lists and reader pages. Returns chapters and pages in numeric
 reading order. These endpoints are not a documented public API and may change.
 
-Both new providers report request and parsing failures as errors. Their live smoke
+MangaKatana and Atsumaru report request and parsing failures as errors. Their live smoke
 checks covered Naruto search and chapter lists, sample reader page lists and image
 retrieval on October 14, 2026. MangaKatana also produced intermittent connection
 timeouts during verification; retry if the site is temporarily unreachable.
 Playback inside Seanime has not been verified.
 
+**MangaBat** uses the MangaBat site at `mangabats.co` and loads all available
+English chapters, including chapters behind the site's **Load more** button.
+
+**MangaKakalot** uses MangaGoku, the reader linked from `mangakakalot.gg`.
+It searches MangaGoku's catalog and retrieves the full chapter list from its JSON endpoint.
+
+**WEBTOON** searches English Originals and CANVAS for publicly readable episodes.
+
+**Flame Comics** searches its English comics catalog, which includes manhwa,
+manhua and manga. It reads chapter lists and page URLs from the site's page data.
+
 ---
 
 ## Installation
 
-### Manga Collection — five active sources in one extension
+### Manga Collection
 
 1. Open **Seanime** and go to **Settings → Extensions**
 2. Click **Add extension**
@@ -72,7 +88,7 @@ https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/collectio
    source you want, such as `Naruto [MangaKatana]` or `Naruto [Atsumaru]`. Confirm
    the match to use that source for this manga.
 
-The collection queries its five active sources in parallel. Results from different sources stay separate,
+The collection queries its nine active sources in parallel. Results from different sources stay separate,
 and chapters and page requests go to the selected source. Original manga titles
 are retained as synonyms for Seanime's automatic matching; use **Manual match**
 to make an explicit source choice or switch sources later.
@@ -131,6 +147,30 @@ https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/mangakata
 
 ```text
 https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/atsumaru/manifest.json
+```
+
+### MangaBat
+
+```text
+https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/mangabat/manifest.json
+```
+
+### MangaKakalot
+
+```text
+https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/mangakakalot/manifest.json
+```
+
+### WEBTOON
+
+```text
+https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/webtoon/manifest.json
+```
+
+### Flame Comics
+
+```text
+https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/flamecomics/manifest.json
 ```
 
 ---
@@ -245,13 +285,17 @@ Test a provider directly in Seanime without needing GitHub or a public URL:
 
 ```text
 seanime-extensions/
-├── collection/    # Single installable extension for five active sources
+├── collection/    # Single installable extension for nine active sources
 ├── mangadex/      # MangaDex provider (official API)
 ├── comick/        # ComicK provider (official API)
 ├── weebcentral/   # WeebCentral provider (scraper)
 ├── mangapill/     # MangaPill provider (scraper)
 ├── mangakatana/   # MangaKatana provider (scraper)
 ├── atsumaru/      # Atsumaru provider (site JSON API)
+├── mangabat/      # MangaBat provider (scraper)
+├── mangakakalot/  # MangaKakalot provider (MangaGoku HTML and JSON)
+├── webtoon/       # WEBTOON Originals and CANVAS provider
+├── flamecomics/   # Flame Comics provider (site page data)
 ├── scripts/       # Collection bundle and release manifest generators
 └── tests/         # Offline provider checks
 ```

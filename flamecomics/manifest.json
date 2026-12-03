@@ -1,0 +1,13 @@
+{
+  "id": "flamecomics",
+  "name": "Flame Comics",
+  "description": "English manhwa, manhua and manga from Flame Comics.",
+  "version": "1.0.0",
+  "author": "trashpenguin",
+  "type": "manga-provider",
+  "language": "javascript",
+  "lang": "en",
+  "icon": "https://flamecomics.xyz/favicon.ico",
+  "manifestURI": "https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/flamecomics/manifest.json",
+  "payloadURI": "https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/flamecomics/provider.js"
+}

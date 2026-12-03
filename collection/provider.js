@@ -833,6 +833,430 @@ class Provider {
     }
 }
 return new Provider()
+    } },
+    { id: "mangabat", name: "MangaBat", create: function(fetch) {
+class Provider {
+    constructor() {
+        this.base = "https://mangabats.co"
+    }
+
+    getSettings() {
+        return { supportsMultiLanguage: false, supportsMultiScanlator: false }
+    }
+
+    async _fetchHTML(path, headers = {}) {
+        const response = await fetch(this.base + path, {
+            headers: { Accept: "text/html", Referer: this.base + "/", ...headers },
+            timeout: 15,
+        })
+        if (!response.ok) throw new Error(`MangaBat request failed (HTTP ${response.status})`)
+        return response.text()
+    }
+
+    _decode(text) {
+        const entities = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", nbsp: " " }
+        return text.replace(/&(#x[0-9a-f]+|#\d+|amp|quot|apos|lt|gt|nbsp);/gi, (entity, value) => {
+            if (value[0] !== "#") return entities[value.toLowerCase()]
+            const number = value[1].toLowerCase() === "x" ? parseInt(value.slice(2), 16) : Number(value.slice(1))
+            return number > 0 && number <= 0x10ffff ? String.fromCodePoint(number) : entity
+        })
+    }
+
+    _attr(tag, name) {
+        const match = tag.match(new RegExp("\\s" + name + '="([^"]*)"', "i"))
+        return match ? this._decode(match[1]).trim() : ""
+    }
+
+    async search(opts) {
+        const query = typeof opts?.query === "string" ? opts.query.trim() : ""
+        if (!query) return []
+
+        const html = await this._fetchHTML("/search?q=" + encodeURIComponent(query))
+        const results = new Map()
+        for (const [, link, cover] of html.matchAll(/(<a\b[^>]*>)\s*(<img\b[^>]*>)/gi)) {
+            const id = this._attr(link, "href").match(/^\/manga\/([a-z0-9-]+)$/i)?.[1]
+            const title = this._attr(link, "title")
+            const src = this._attr(cover, "src")
+            if (id && title) {
+                const image = /^https:\/\//i.test(src) ? src : ""
+                results.set(id, { id, title, image, synonyms: [] })
+            }
+        }
+        if (!results.size && !html.includes("No titles found.")) {
+            throw new Error("MangaBat search returned an unrecognized page")
+        }
+        return Array.from(results.values())
+    }
+
+    async findChapters(mangaId) {
+        if (typeof mangaId !== "string" || !/^[a-z0-9-]+$/i.test(mangaId)) {
+            throw new Error("MangaBat received an invalid manga ID")
+        }
+        const path = `/manga/${mangaId}`
+        const html = await this._fetchHTML(path)
+        const english = Array.from(html.matchAll(/(<ul\b[^>]*\bclass="[^"]*\bchapter-list-item\b[^"]*"[^>]*>)([\s\S]*?)<\/ul>/gi))
+            .find(([, tag]) => this._attr(tag, "data-code").toUpperCase() === "EN")
+        if (!english) {
+            if (html.includes('id="chapter-list-body"')) return []
+            throw new Error("MangaBat returned an unrecognized chapter list")
+        }
+
+        const chapters = new Map()
+        let [, meta, batch] = english
+        let offset = -1
+        while (true) {
+            for (const [, row, link, name] of batch.matchAll(/(<li\b[^>]*\bdata-number="[^"]+"[^>]*>)\s*(<a\b[^>]*>)([^<]*)<\/a>/gi)) {
+                const id = this._attr(link, "href")
+                const chapter = this._attr(row, "data-number")
+                if (!id.startsWith(`/read/${mangaId}/en/`) || !/^\/read\/[a-z0-9-]+\/en\/[a-z0-9][a-z0-9.-]*$/i.test(id)) continue
+                const title = this._decode(name).trim() || this._attr(link, "title")
+                chapters.set(id, { id, url: this.base + id, title, chapter })
+            }
+
+            if (this._attr(meta, "data-has-more") !== "true") break
+            const next = Number(this._attr(meta, offset < 0 ? "data-offset" : "data-next-offset"))
+            if (!Number.isInteger(next) || next <= Math.max(offset, 0)) {
+                throw new Error("MangaBat chapter pagination made no progress")
+            }
+            offset = next
+            const volume = this._attr(meta, "data-trailing-volume")
+            const previousVolume = volume ? "&previous_volume=" + encodeURIComponent(volume) : ""
+            batch = await this._fetchHTML(
+                `${path}/chapters?lang=EN&offset=${offset}${previousVolume}`,
+                { "X-Requested-With": "XMLHttpRequest" },
+            )
+            meta = batch.match(/<span\b[^>]*\bclass="chapter-batch-meta"[^>]*>/i)?.[0]
+            if (!meta) throw new Error("MangaBat returned an invalid chapter batch")
+        }
+
+        const total = Number(this._attr(meta, "data-total"))
+        if (total && chapters.size < total) throw new Error("MangaBat returned an incomplete chapter list")
+        return Array.from(chapters.values())
+            .sort((a, b) => Number(a.chapter) - Number(b.chapter))
+            .map((chapter, index) => ({ ...chapter, index }))
+    }
+
+    async findChapterPages(id) {
+        if (typeof id !== "string" || !/^\/read\/[a-z0-9-]+\/en\/[a-z0-9][a-z0-9.-]*$/i.test(id)) {
+            throw new Error("MangaBat received an invalid chapter ID")
+        }
+        const html = await this._fetchHTML(id)
+        const pages = []
+        for (const [tag] of html.matchAll(/<img\b[^>]*>/gi)) {
+            if (!this._attr(tag, "class").split(/\s+/).includes("chapter-page-img")) continue
+            const url = this._attr(tag, "src")
+            if (/^https:\/\//i.test(url)) pages.push({ url, index: pages.length, headers: { Referer: this.base + "/" } })
+        }
+        if (!pages.length) throw new Error("MangaBat reader returned no page images")
+        return pages
+    }
+}
+return new Provider()
+    } },
+    { id: "mangakakalot", name: "MangaKakalot", create: function(fetch) {
+class Provider {
+    constructor() {
+        this.base = "https://www.mangagoku.com"
+    }
+
+    getSettings() {
+        return { supportsMultiLanguage: false, supportsMultiScanlator: false }
+    }
+
+    async _request(path, accept = "text/html") {
+        const response = await fetch(this.base + path, {
+            headers: { Accept: accept, Referer: this.base + "/" },
+            timeout: 15,
+        })
+        if (!response.ok) throw new Error(`MangaKakalot request failed (HTTP ${response.status})`)
+        return response
+    }
+
+    _decode(text) {
+        const entities = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", nbsp: " " }
+        return text.replace(/&(#x[0-9a-f]+|#\d+|amp|quot|apos|lt|gt|nbsp);/gi, (entity, value) => {
+            if (value[0] !== "#") return entities[value.toLowerCase()]
+            const number = value[1].toLowerCase() === "x" ? parseInt(value.slice(2), 16) : Number(value.slice(1))
+            return number > 0 && number <= 0x10ffff ? String.fromCodePoint(number) : entity
+        })
+    }
+
+    _attr(tag, name) {
+        const match = tag.match(new RegExp("\\s" + name + '="([^"]*)"', "i"))
+        return match ? this._decode(match[1]).trim() : ""
+    }
+
+    async search(opts) {
+        const query = typeof opts?.query === "string" ? opts.query.trim() : ""
+        if (!query) return []
+
+        const response = await this._request("/search?q=" + encodeURIComponent(query))
+        const html = await response.text()
+        const covers = new Map()
+        for (const [tag] of html.matchAll(/<img\b[^>]*>/gi)) {
+            const src = this._attr(tag, "src")
+            if (/^https:\/\//i.test(src)) covers.set(this._attr(tag, "alt"), src)
+        }
+
+        const results = new Map()
+        for (const [, tag] of html.matchAll(/<h3\b[^>]*>\s*(<a\b[^>]*>)/gi)) {
+            const id = this._attr(tag, "href").match(/^\/manga\/([a-z0-9-]+)$/i)?.[1]
+            const title = this._attr(tag, "title")
+            if (id && title) results.set(id, { id, title, image: covers.get(title) || "", synonyms: [] })
+        }
+        if (!results.size && !html.includes("No manga matches this search.")) {
+            throw new Error("MangaKakalot search returned an unrecognized page")
+        }
+        return Array.from(results.values())
+    }
+
+    async findChapters(mangaId) {
+        if (typeof mangaId !== "string" || !/^[a-z0-9-]+$/i.test(mangaId)) {
+            throw new Error("MangaKakalot received an invalid manga ID")
+        }
+        const response = await this._request(`/api/manga/${mangaId}/chapters?limit=-1`, "application/json")
+        const data = await response.json()
+        if (!data?.success || !Array.isArray(data.data?.chapters)) {
+            throw new Error("MangaKakalot returned an invalid chapter list")
+        }
+
+        const chapters = new Map()
+        for (const item of data.data.chapters) {
+            if (!item || typeof item.chapter_slug !== "string" ||
+                !/^[a-z0-9-]+$/i.test(item.chapter_slug) || !Number.isFinite(item.chapter_num)) continue
+            const id = `/manga/${mangaId}/${item.chapter_slug}`
+            const chapter = String(item.chapter_num)
+            const title = typeof item.chapter_name === "string" ? this._decode(item.chapter_name).trim() : ""
+            chapters.set(id, { id, url: this.base + id, title: title || `Chapter ${chapter}`, chapter })
+        }
+        if (data.data.chapters.length && !chapters.size) throw new Error("MangaKakalot returned no valid chapters")
+        return Array.from(chapters.values())
+            .sort((a, b) => Number(a.chapter) - Number(b.chapter))
+            .map((chapter, index) => ({ ...chapter, index }))
+    }
+
+    async findChapterPages(id) {
+        if (typeof id !== "string" || !/^\/manga\/[a-z0-9-]+\/[a-z0-9-]+$/i.test(id)) {
+            throw new Error("MangaKakalot received an invalid chapter ID")
+        }
+        const response = await this._request(id)
+        const html = await response.text()
+        const pages = new Map()
+        for (const [tag] of html.matchAll(/<img\b[^>]*>/gi)) {
+            const number = this._attr(tag, "alt").match(/\bpage (\d+) - MangaGoku$/i)?.[1]
+            const url = this._attr(tag, "src")
+            if (number && /^https:\/\//i.test(url)) pages.set(Number(number), url)
+        }
+        if (!pages.size) throw new Error("MangaKakalot reader returned no page images")
+        return Array.from(pages).sort(([a], [b]) => a - b)
+            .map(([, url], index) => ({ url, index, headers: { Referer: this.base + "/" } }))
+    }
+}
+return new Provider()
+    } },
+    { id: "webtoon", name: "WEBTOON", create: function(fetch) {
+class Provider {
+    constructor() {
+        this.base = "https://www.webtoons.com"
+        this.mobile = "https://m.webtoons.com"
+    }
+
+    getSettings() {
+        return { supportsMultiLanguage: false, supportsMultiScanlator: false }
+    }
+
+    async _request(base, path, accept = "text/html") {
+        const response = await fetch(base + path, {
+            headers: { Accept: accept, Referer: base + "/" },
+            timeout: 15,
+        })
+        if (!response.ok) throw new Error(`WEBTOON request failed (HTTP ${response.status})`)
+        return response
+    }
+
+    _decode(text) {
+        const entities = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", nbsp: " " }
+        return text.replace(/&(#x[0-9a-f]+|#\d+|amp|quot|apos|lt|gt|nbsp);/gi, (entity, value) => {
+            if (value[0] !== "#") return entities[value.toLowerCase()]
+            const number = value[1].toLowerCase() === "x" ? parseInt(value.slice(2), 16) : Number(value.slice(1))
+            return number > 0 && number <= 0x10ffff ? String.fromCodePoint(number) : entity
+        })
+    }
+
+    _attr(tag, name) {
+        const match = tag.match(new RegExp("\\s" + name + '="([^"]*)"', "i"))
+        return match ? this._decode(match[1]).trim() : ""
+    }
+
+    async search(opts) {
+        const query = typeof opts?.query === "string" ? opts.query.trim() : ""
+        if (!query) return []
+
+        const response = await this._request(this.base, "/en/search?keyword=" + encodeURIComponent(query))
+        const html = await response.text()
+        const results = new Map()
+        for (const [, tag, card] of html.matchAll(/(<a\b[^>]*\bclass="[^"]*\b_card_item\b[^"]*"[^>]*>)([\s\S]*?)<\/a>/gi)) {
+            const catalog = this._attr(tag, "data-webtoon-type")
+            const type = { WEBTOON: "webtoon", CHALLENGE: "canvas" }[catalog]
+            const number = this._attr(tag, "data-title-no")
+            const heading = card.match(/<strong\s+class="title"[^>]*>([\s\S]*?)<\/strong>/i)?.[1]
+            if (!type || !/^\d+$/.test(number) || !heading) continue
+            const title = this._decode(heading.replace(/<[^>]*>/g, "")).trim()
+            if (!title) continue
+            const src = this._attr(card.match(/<img\b[^>]*>/i)?.[0] || "", "src")
+            const image = /^https:\/\//i.test(src) ? src : ""
+            const id = `${type}:${number}`
+            results.set(id, { id, title, image, synonyms: [] })
+        }
+        if (!results.size && !html.includes("No results found for")) {
+            throw new Error("WEBTOON search returned an unrecognized page")
+        }
+        return Array.from(results.values())
+    }
+
+    _chapterPath(id) {
+        return typeof id === "string" && id.match(/^\/en\/(?:[a-z0-9%-]+\/){3}viewer\?title_no=(\d+)&episode_no=(\d+)(?:&readingLanguageCode=en)?$/i)
+    }
+
+    async findChapters(mangaId) {
+        const match = typeof mangaId === "string" && mangaId.match(/^(webtoon|canvas):(\d+)$/)
+        if (!match) throw new Error("WEBTOON received an invalid series ID")
+        const [, type, number] = match
+        const chapters = new Map()
+        let cursor = 0
+        do {
+            const path = `/api/v1/${type}/${number}/episodes?pageSize=1000&cursor=${cursor}`
+            const response = await this._request(this.mobile, path, "application/json")
+            const data = await response.json()
+            const result = data?.result
+            if (!data?.success || !Array.isArray(result?.episodeList) || !Number.isInteger(result.nextCursor)) {
+                throw new Error("WEBTOON returned an invalid episode list")
+            }
+            for (const episode of result.episodeList) {
+                const id = episode?.viewerLink
+                const viewer = this._chapterPath(id)
+                if (!viewer || viewer[1] !== number || Number(viewer[2]) !== episode.episodeNo) continue
+                const chapter = String(episode.episodeNo)
+                const title = episode.episodeTitle || `Episode ${chapter}`
+                chapters.set(id, { id, url: this.base + id, title, chapter })
+            }
+            const next = result.nextCursor
+            if (next !== 0 && next <= cursor) throw new Error("WEBTOON episode pagination made no progress")
+            cursor = next
+        } while (cursor !== 0)
+
+        return Array.from(chapters.values())
+            .sort((a, b) => Number(a.chapter) - Number(b.chapter))
+            .map((chapter, index) => ({ ...chapter, index }))
+    }
+
+    async findChapterPages(id) {
+        if (!this._chapterPath(id)) throw new Error("WEBTOON received an invalid episode ID")
+        const response = await this._request(this.base, id)
+        const html = await response.text()
+        const pages = []
+        for (const [tag] of html.matchAll(/<img\b[^>]*>/gi)) {
+            if (!this._attr(tag, "class").split(/\s+/).includes("_images")) continue
+            const url = this._attr(tag, "data-url")
+            if (/^https:\/\//i.test(url)) pages.push({ url, index: pages.length, headers: { Referer: this.base + "/" } })
+        }
+        if (!pages.length) throw new Error("WEBTOON reader returned no publicly readable images")
+        return pages
+    }
+}
+return new Provider()
+    } },
+    { id: "flamecomics", name: "Flame Comics", create: function(fetch) {
+class Provider {
+    constructor() {
+        this.base = "https://flamecomics.xyz"
+        this.images = "https://cdn.flamecomics.xyz/uploads/images/series/"
+    }
+
+    getSettings() {
+        return { supportsMultiLanguage: false, supportsMultiScanlator: false }
+    }
+
+    async _pageProps(path) {
+        const response = await fetch(this.base + path, {
+            headers: { Accept: "text/html", Referer: this.base + "/" },
+            timeout: 15,
+        })
+        if (!response.ok) throw new Error(`Flame Comics request failed (HTTP ${response.status})`)
+        const html = await response.text()
+        const state = html.match(/<script\b[^>]*\bid="__NEXT_DATA__"[^>]*>([^<]+)<\/script>/i)?.[1]
+        if (!state) throw new Error("Flame Comics returned an unrecognized page")
+        const props = JSON.parse(state)?.props?.pageProps
+        if (!props) throw new Error("Flame Comics returned no page data")
+        return props
+    }
+
+    _normalize(title) {
+        return title.toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim()
+    }
+
+    async search(opts) {
+        const query = typeof opts?.query === "string" ? this._normalize(opts.query) : ""
+        if (!query) return []
+
+        // The browse page sends its complete catalog for client-side filtering.
+        const { series } = await this._pageProps("/browse")
+        if (!Array.isArray(series)) throw new Error("Flame Comics returned an invalid catalog")
+        const results = []
+        for (const item of series) {
+            if (!Number.isInteger(item?.series_id) || typeof item.title !== "string" ||
+                item.language !== "English" || !["Manhwa", "Manhua", "Manga", "Comic"].includes(item.type)) continue
+            const title = item.title.trim()
+            if (!this._normalize(title).includes(query)) continue
+            const id = String(item.series_id)
+            const image = item.cover ? `${this.images}${id}/${encodeURIComponent(item.cover)}` : ""
+            results.push({ id, title, image, synonyms: [] })
+        }
+        return results
+    }
+
+    async findChapters(mangaId) {
+        if (typeof mangaId !== "string" || !/^\d+$/.test(mangaId)) {
+            throw new Error("Flame Comics received an invalid series ID")
+        }
+        const { chapters } = await this._pageProps(`/series/${mangaId}`)
+        if (!Array.isArray(chapters)) throw new Error("Flame Comics returned an invalid chapter list")
+
+        const results = new Map()
+        for (const item of chapters) {
+            if (!item || item.series_id !== Number(mangaId) || item.notice || typeof item.token !== "string" ||
+                !/^[a-z0-9]+$/i.test(item.token) || !/^\d+(?:\.\d+)?$/.test(String(item.chapter))) continue
+            const id = `${mangaId}/${item.token}`
+            const chapter = String(Number(item.chapter))
+            const title = item.title ? `Chapter ${chapter}: ${item.title}` : `Chapter ${chapter}`
+            results.set(id, { id, url: `${this.base}/series/${id}`, title, chapter })
+        }
+        return Array.from(results.values())
+            .sort((a, b) => Number(a.chapter) - Number(b.chapter))
+            .map((chapter, index) => ({ ...chapter, index }))
+    }
+
+    async findChapterPages(id) {
+        const match = typeof id === "string" && id.match(/^(\d+)\/([a-z0-9]+)$/i)
+        if (!match) throw new Error("Flame Comics received an invalid chapter ID")
+        const [, seriesId, token] = match
+        const { chapter } = await this._pageProps(`/series/${id}`)
+        if (chapter?.series_id !== Number(seriesId) || chapter.token !== token ||
+            chapter.draft || chapter.hidden || !chapter.images || typeof chapter.images !== "object") {
+            throw new Error("Flame Comics reader returned no public image list")
+        }
+        const files = Object.entries(chapter.images).filter(([key, file]) =>
+            /^\d+$/.test(key) && typeof file?.name === "string" && /\.(?:jpe?g|png|webp|avif|gif)$/i.test(file.name))
+        if (!files.length) throw new Error("Flame Comics reader returned no page images")
+        const version = Number.isInteger(chapter.unix_timestamp) ? `?${chapter.unix_timestamp}` : ""
+        return files.sort(([a], [b]) => Number(a) - Number(b)).map(([, file], index) => ({
+            url: `${this.images}${id}/${encodeURIComponent(file.name)}${version}`,
+            index,
+            headers: { Referer: this.base + "/" },
+        }))
+    }
+}
+return new Provider()
     } }
 ]
 
