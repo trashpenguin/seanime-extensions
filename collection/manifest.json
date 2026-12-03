@@ -1,7 +1,7 @@
 {
   "id": "collection",
   "name": "Manga Collection",
-  "description": "One extension with seven manga sources, including MangaBat and MangaKakalot. Choose a source from labelled search results.",
+  "description": "One extension with nine manga sources, including WEBTOON and Flame Comics. Choose a source from labelled search results.",
   "version": "1.2.0",
   "author": "trashpenguin",
   "type": "manga-provider",

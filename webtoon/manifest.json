@@ -1,0 +1,13 @@
+{
+  "id": "webtoon",
+  "name": "WEBTOON",
+  "description": "English Originals and CANVAS series with publicly readable WEBTOON episodes.",
+  "version": "1.0.0",
+  "author": "trashpenguin",
+  "type": "manga-provider",
+  "language": "javascript",
+  "lang": "en",
+  "icon": "https://www.webtoons.com/favicon.ico",
+  "manifestURI": "https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/webtoon/manifest.json",
+  "payloadURI": "https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/webtoon/provider.js"
+}
