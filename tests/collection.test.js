@@ -26,6 +26,8 @@ function response(data = {}, body = '', status = 200) {
 function emptyResponse(url) {
     if (url.includes('api.mangadex.org')) return response({ data: [] })
     if (url.includes('atsu.moe')) return response({ hits: [] })
+    if (url.includes('mangabats.co')) return response({}, 'No titles found.')
+    if (url.includes('mangagoku.com')) return response({}, 'No manga matches this search.')
     return response()
 }
 
@@ -40,15 +42,17 @@ test('Collection: searches all enabled sources concurrently with source-labelled
     let release
     const gate = new Promise(resolve => { release = resolve })
     const { provider, calls } = load(async url => {
-        if (calls.length === 5) release()
+        if (calls.length === 7) release()
         await gate
         if (url.includes('api.mangadex.org')) return response({ data: [{ id: 'same', attributes: { title: { en: 'Example' } }, relationships: [] }] })
         if (url.includes('atsu.moe')) return response({ hits: [{ document: { id: 'same', title: 'Example' } }, { document: { id: 'same', title: 'Duplicate' } }] })
         return emptyResponse(url)
     })
     const results = await provider.search({ query: 'Example' })
-    assert.equal(calls.length, 5)
+    assert.equal(calls.length, 7)
     assert.ok(calls.every(call => !call.url.includes('api.comick.io')))
+    assert.ok(calls.some(call => call.url === 'https://mangabats.co/search?q=Example'))
+    assert.ok(calls.some(call => call.url === 'https://www.mangagoku.com/search?q=Example'))
     assert.equal(results.length, 2)
     assert.equal(results[0].title, 'Example [MangaDex]')
     assert.equal(results[1].title, 'Example [Atsumaru]')

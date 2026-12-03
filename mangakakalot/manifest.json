@@ -1,0 +1,13 @@
+{
+  "id": "mangakakalot",
+  "name": "MangaKakalot",
+  "description": "English manga search, chapters and reader pages from MangaKakalot.",
+  "version": "1.0.0",
+  "author": "trashpenguin",
+  "type": "manga-provider",
+  "language": "javascript",
+  "lang": "en",
+  "icon": "https://www.mangagoku.com/favicon.ico",
+  "manifestURI": "https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/mangakakalot/manifest.json",
+  "payloadURI": "https://raw.githubusercontent.com/trashpenguin/seanime-extensions/main/mangakakalot/provider.js"
+}
